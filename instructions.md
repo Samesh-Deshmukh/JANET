@@ -436,6 +436,13 @@ the cheapest way to make it understand you better.
 
 ---
 
+### Compare local intent routers (optional)
+
+The [Diamond Challenge #1 benchmark](data/text/routing/README.md#reproduce)
+uses the existing virtualenv and DistilBERT weights. Its additional model
+snapshots and optional GLiClass package can be provisioned separately. Benchmark
+inference runs offline with the selected local checkpoints.
+
 ## 6. Run a local LLM — JANET's voice
 
 JANET's handlers don't speak. They return **facts**, and a local language model

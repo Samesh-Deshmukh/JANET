@@ -1,0 +1,49 @@
+id	expected	text
+t01	TIMER	Set a timer for thirteen minutes.
+t02	TIMER	Stop the countdown that's running.
+t03	TIMER	How many seconds are left on the kitchen timer?
+t04	ALARM	Make sure the alarm rings at six fifteen on Saturday.
+t05	ALARM	Cancel the alarm that wakes me up for work.
+t06	ALARM	Wake me at 645 AM.
+t07	REMINDER	In twenty minutes, remind me to turn the oven off.
+t08	REMINDER	Delete my reminder to renew the bus pass.
+t09	REMINDER	Do I have any reminders scheduled this week?
+t10	TIME	What's the current time in Kolkata?
+t11	DATE	What day of the month is it today?
+t12	CALC	If I split eighty-four by seven, what do I get?
+t13	SMART_HOME	Could you switch the lights in the upstairs bathroom off?
+t14	SYSTEM	Set your volume to thirty percent.
+t15	WEATHER	What are the chances of rain in Kochi tomorrow?
+t16	EMAIL	Find the email about Docker.
+t17	CALENDAR	Move this to my calendar: design review at three on Friday.
+t18	GENERAL	What makes a rainbow form?
+t19	GENERAL	How are a compiler and an interpreter different?
+t20	CONVERSATION	It's been ages since we had a day this warm.
+t21	CONVERSATION	You know, I always sleep through my alarms.
+t22	CONVERSATION	I'll check my email after dinner.
+t23	UNSUPPORTED	Buy another bag of coffee beans online.
+t24	UNSUPPORTED	Upload the picture to my social media account.
+t25	UNSUPPORTED	Transfer fifty dollars to my brother.
+t26	UNSUPPORTED	Open a video call with the repair shop.
+t27	CLARIFY	Either set an alarm or start a timer for me.
+t28	CLARIFY	Put down the appointment somehow, a reminder or a calendar entry, whichever you think.
+t29	CLARIFY	Cancel it. The alarm, or maybe I meant the timer.
+t30	TIMER,WEATHER	Set a timer for five minutes and tell me the weather.
+t31	REMINDER,TIMER	Remind me in ten minutes to check the oven, and set a timer for five minutes.
+t32	ALARM,WEATHER	What's the forecast for tomorrow? And set my alarm for 7 a.m.
+t33	EMAIL,CALENDAR	Find the message about our lease renewal and show me tomorrow's calendar.
+t34	SMART_HOME,SYSTEM	Switch off the porch lamp and lower your speaking volume.
+t35	DATE,CALC	Tell me today's date, then work out eleven times seventeen.
+t36	REMINDER	Remind me to check the weather.
+t37	REMINDER	At nine remind me to send that email to the accountant.
+t38	ALARM	Set an alarm for 8 a.m. named Check the oven timer.
+t39	EMAIL	Find the message in my inbox about the alarm warranty.
+t40	CALENDAR	Add an event called Send invoices to my calendar for Tuesday at three.
+t41	GENERAL	How does a digital countdown timer work?
+t42	EMAIL	Send Jules an email confirming that I'll attend.
+t43	EMAIL	Find the email with the notes from the Docker workshop.
+t44	CALENDAR	Show me my calendar notes for the planning meeting.
+t45	UNSUPPORTED	Write a new note about the keys.
+t46	CONVERSATION	My notebook has a whole page about the new router.
+t47	TIMER,WEATHER	Can I get a timer for three minutes? And what is the forecast in Berlin?
+t48	REMINDER	On Sunday, remind me to look up tomorrow's rain forecast.

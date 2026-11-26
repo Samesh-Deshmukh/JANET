@@ -1,0 +1,9 @@
+{
+  "id":"NOTES_SEARCH",
+  "description":"Find, retrieve, or read information from the user's saved personal notes, memos, or notebook entries.",
+  "examples":[
+    "Search my notebook for the lentil recipe.",
+    "Find the saved note where I wrote down the boiler settings.",
+    "Pull up my personal memo about the book club."
+  ]
+}

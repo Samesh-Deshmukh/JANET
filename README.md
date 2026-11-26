@@ -124,6 +124,7 @@ A microphone, a speaker, and ~10 GB of disk.
 | | |
 |---|---|
 | [Training the intent classifier](#training-the-intent-classifier) | Optional — a clone downloads the trained one |
+| [Offline routing benchmark](#offline-routing-benchmark) | Diamond Challenge #1 cases and results |
 | [Principles](#principles) · [Target stack](#target-stack) | The rules the code is held to |
 
 ## How it works
@@ -636,6 +637,13 @@ Validate the dataset's format with `python data/text/validate.py`. And since the
 data is just text files — one utterance per line, one file per label — **adding
 the way you actually talk and retraining is the cheapest way to make JANET
 understand you better.**
+
+## Offline routing benchmark
+
+Diamond Challenge #1 compares the current intent classifier with MiniLM and
+GLiClass v4 Edge on single commands, compound commands, and a benchmark-only
+`NOTES_SEARCH` route. The [benchmark report](data/text/routing/README.md)
+includes the reviewed dataset, model setup, reproduction commands, and results.
 
 ## Project layout
 

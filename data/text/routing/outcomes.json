@@ -1,0 +1,5 @@
+[
+  {"id":"CONVERSATION","description":"Ordinary conversation, a greeting, or a statement with no information request or action to perform.","examples":["I left the windows open this morning.", "That timer was loud.", "Good evening, everyone."]},
+  {"id":"UNSUPPORTED","description":"A clear request to perform an external action outside the available capabilities.","examples":["Order a pair of headphones for me.", "Print that photo on the office printer.", "Book me a flight to Oslo."]},
+  {"id":"CLARIFY","description":"An unresolved choice or ambiguity about which capability to use, where selecting any handler would require guessing.","examples":["Make it stop. I could mean the timer or the alarm.", "Put the dentist on the calendar or remind me. I haven't decided.", "Cancel the alert. I don't know if it's a reminder or an alarm."]}
+]

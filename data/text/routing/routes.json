@@ -1,0 +1,14 @@
+[
+  {"id":"TIME","description":"Tell the current clock time, optionally in another time zone.","examples":["What time is it in Lisbon?", "Could you read me the current time?"]},
+  {"id":"DATE","description":"Tell the current date or day of the week.","examples":["What is today's date?", "What day of the week is it?"]},
+  {"id":"TIMER","description":"Start, check, or cancel a countdown measured as an elapsed duration.","can_change_state":true,"examples":["Start a four-minute countdown.", "How much is left on my pasta timer?", "Clear the timer I set for the laundry."]},
+  {"id":"ALARM","description":"Set, check, or cancel an alarm that rings at a clock time, including wake-up alarms and recurring alarms.","can_change_state":true,"examples":["Wake me at seven on weekdays.", "Remove my sunrise alarm.", "Set the alarm for half past eight."]},
+  {"id":"CALC","description":"Evaluate an arithmetic expression or calculate a numeric result.","examples":["What is thirty divided by six?", "Take twelve percent off two hundred."]},
+  {"id":"SMART_HOME","description":"Control or check a connected home device such as a light, fan, plug, or thermostat.","can_change_state":true,"examples":["Dim the den lights to a quarter.", "Turn the hallway fan off."]},
+  {"id":"SYSTEM","description":"Change or check the assistant device's volume, mute, or other assistant system controls.","can_change_state":true,"examples":["Make your voice quieter.", "Unmute yourself."]},
+  {"id":"REMINDER","description":"Schedule, list, or cancel a notification to remember a specific task or event.","can_change_state":true,"examples":["Remind me to put the bins out at dusk.", "In an hour, remind me to call the dentist.", "What reminders are pending?"]},
+  {"id":"WEATHER","description":"Tell current weather or a weather forecast for a place or time.","examples":["Will it snow this evening?", "How hot will it get in Pune today?", "What's the humidity outside?"]},
+  {"id":"EMAIL","description":"Find, read, list, or send email messages in the user's mailbox.","can_change_state":true,"examples":["Search my inbox for the message about the workshop.", "Email Morgan to say I'm on my way.", "Read my newest email."]},
+  {"id":"CALENDAR","description":"Find appointments, check availability, create or delete events on the user's calendar.","can_change_state":true,"examples":["Am I free on Thursday afternoon?", "Put pottery class on my calendar for Saturday.", "Remove the planning meeting from my schedule."]},
+  {"id":"GENERAL","description":"Answer a general knowledge or advice question that does not require a specialized handler or an external action.","examples":["Why does bread rise?", "Explain why leaves change color."]}
+]

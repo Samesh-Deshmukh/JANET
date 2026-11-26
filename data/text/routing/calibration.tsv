@@ -1,0 +1,25 @@
+id	expected	text
+c01	TIMER	Count down six minutes starting now.
+c02	ALARM	Set my wake-up for five forty-five tomorrow morning.
+c03	REMINDER	Nudge me to file the paperwork when it gets to noon.
+c04	WEATHER	Do I need an umbrella in Jaipur on Friday?
+c05	TIME	What time is it over in Vienna right now?
+c06	DATE	Can you tell me today's day and month?
+c07	CALC	Multiply nineteen by four.
+c08	SMART_HOME	Switch on the entryway lamps.
+c09	SYSTEM	Raise your speaker volume by a notch.
+c10	EMAIL	Show the unread messages in my mailbox.
+c11	CALENDAR	Do I have any meetings booked for Monday?
+c12	GENERAL	Why do magnets stick to some metals?
+c13	CONVERSATION	The sun was out all afternoon.
+c14	UNSUPPORTED	Reserve a table at the cafe for me.
+c15	CLARIFY	Start a timer or set an alarm, I'm not sure which.
+c16	TIMER,WEATHER	Give me a nine-minute timer and check the forecast for Ottawa.
+c17	REMINDER	Tell me at two to read the message from the landlord.
+c18	CONVERSATION	We set an alarm yesterday and it never rang.
+c19	UNSUPPORTED	Play a song by Billie Holiday.
+c20	CLARIFY	Should this be a reminder or a calendar appointment? Hold on, I haven't chosen.
+c21	ALARM,DATE	Cancel my evening alarm and tell me what day it is.
+c22	CALENDAR	Add the review to my calendar with the title Check the weather.
+c23	EMAIL	Look in my inbox for the message labeled holiday itinerary.
+c24	REMINDER,EMAIL	Read my most recent email now, and separately remind me at four to take a walk.

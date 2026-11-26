@@ -1,0 +1,9 @@
+id	expected	text
+n01	NOTES_SEARCH	Where in my notes did I put the instructions for resetting the router?
+n02	NOTES_SEARCH	What did I jot down about Docker last week?
+n03	NOTES_SEARCH	Show me the study notes I saved on optics.
+n04	NOTES_SEARCH	Look through my scratchpad for the paint color we picked.
+n05	NOTES_SEARCH	Do I have any saved notes mentioning the oil filter size?
+n06	NOTES_SEARCH	Can you read back what I wrote in my notes about the hotel?
+n07	NOTES_SEARCH,WEATHER	Find my camping checklist in my notes and tell me if it'll rain tomorrow.
+n08	NOTES_SEARCH,TIMER	Dig up my notes on the sourdough starter and count down twelve minutes.
