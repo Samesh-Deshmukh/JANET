@@ -117,11 +117,22 @@ def _load():
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
         dtype = torch.float16 if device == "cuda" else torch.float32
-        _cache["tok"] = AutoTokenizer.from_pretrained(MODEL_NAME)
-        _cache["model"] = AutoModelForSequenceClassification.from_pretrained(
-            MODEL_NAME, dtype=dtype).to(device).eval()
-        _cache["device"] = device
-        _cache["entail"] = _entailment_index(_cache["model"].config)
+        tok = AutoTokenizer.from_pretrained(MODEL_NAME)
+        try:
+            model = AutoModelForSequenceClassification.from_pretrained(
+                MODEL_NAME, dtype=dtype).to(device).eval()
+        except torch.cuda.OutOfMemoryError:
+            if device != "cuda":
+                raise
+            print("⚠  Not enough GPU memory for the NLI scorer — loading it on CPU.")
+            device = "cpu"
+        # Retry after leaving the exception handler so the failed CUDA transfer
+        # and its traceback are no longer held in memory.
+        if device == "cpu" and dtype == torch.float16:
+            model = AutoModelForSequenceClassification.from_pretrained(
+                MODEL_NAME, dtype=torch.float32).eval()
+        _cache.update(tok=tok, model=model, device=device,
+                      entail=_entailment_index(model.config))
     return _cache
 
 

@@ -267,6 +267,9 @@ Don't run both at once on one GPU: the second copy of the weights gets squeezed
 onto the CPU and every reply becomes 3-5x slower. Without any model JANET still
 works, but falls back to plain canned replies and says so.
 
+If CUDA runs out of memory while loading the NLI addressing model, JANET retries
+that model on CPU. The local LLM server keeps running where it was.
+
 ### Listening modes
 
 The default mode, `JANET_LISTEN_MODE=wake_word`, requires the official English

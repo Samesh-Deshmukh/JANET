@@ -62,8 +62,10 @@ JANET has four models, and only one of them really cares:
 **The addressing gate downloads ~1.7 GB on first run.** It is
 `MoritzLaurer/deberta-v3-large-zeroshot-v2.0`, pulled from Hugging Face and
 cached in `~/.cache/huggingface`. It needs no extra pip package — the
-checkpoint ships a fast tokenizer, so **`sentencepiece` is not required**. If
-VRAM is tight, put `JANET_NLI_MODEL=MoritzLaurer/deberta-v3-base-zeroshot-v2.0`
+checkpoint ships a fast tokenizer, so **`sentencepiece` is not required**.
+If CUDA runs out of memory loading the gate, JANET tries the same model on
+CPU. If you want a smaller checkpoint to run on the GPU, put
+`JANET_NLI_MODEL=MoritzLaurer/deberta-v3-base-zeroshot-v2.0`
 in your `.env`: 379 MB instead of 848 MB, and measurably worse at telling your
 own conversation apart from a request.
 
