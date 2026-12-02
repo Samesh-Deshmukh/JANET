@@ -120,7 +120,7 @@ PROMPT = (
 )
 
 
-def should_check(score, history, floor, query=""):
+def should_check(score, history, floor, query="", *, reply_age=None):
     """Is it worth paying for the LLM on this one?
 
     Two triggers, either is enough:
@@ -157,7 +157,11 @@ def should_check(score, history, floor, query=""):
         return score >= floor
     if history is not None and history.last_reply_was_question():
         return True
-    since = history.seconds_since_last() if history is not None else None
+    # Wake sessions can supply the age at speech onset, measured from actual
+    # playback. Wake-word-free keeps its existing history-based estimate.
+    since = reply_age
+    if since is None and history is not None:
+        since = history.seconds_since_last()
     if since is not None and since <= WINDOW_SECONDS:
         return True
     return score >= floor

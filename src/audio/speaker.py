@@ -53,15 +53,25 @@ def _worker():
         if item is _STOP:
             _queue.task_done()
             return
+        phrase, on_complete = item
+        played = False
         try:
-            tts.say(item)
+            tts.say(phrase)
+            played = True
         except Exception as exc:            # never let one bad phrase kill audio
             print(f"⚠  couldn't speak: {exc}")
         finally:
-            with _lock:
-                _pending -= 1
-                _quiet_until = time.monotonic() + SETTLE_S
-            _queue.task_done()
+            quiet_at = time.monotonic() + SETTLE_S
+            try:
+                if on_complete is not None:
+                    on_complete(quiet_at if played else None)
+            except Exception as exc:
+                print(f"⚠  speech completion failed: {exc}")
+            finally:
+                with _lock:
+                    _pending -= 1
+                    _quiet_until = quiet_at
+                _queue.task_done()
 
 
 def start():
@@ -74,13 +84,17 @@ def start():
         _thread.start()
 
 
-def speak(phrase):
+def speak(phrase, *, on_complete=None):
     """Queue `phrase` to be spoken. Returns immediately.
 
     This is the `speak` handed to every handler as `Context.speak`, so a timer
     firing mid-sentence queues behind the sentence instead of talking over it.
+    The optional callback receives the monotonic end of settle, or None if the
+    item didn't play. It runs before the playback guard lets capture resume.
     """
     if not phrase:
+        if on_complete is not None:
+            on_complete(None)
         return
     start()
     global _pending
@@ -90,11 +104,13 @@ def speak(phrase):
     with _lock:
         _pending += 1
     try:
-        _queue.put_nowait(phrase)
+        _queue.put_nowait((phrase, on_complete))
     except queue.Full:
         with _lock:
             _pending -= 1
         print(f"⚠  speech queue full — dropped: {phrase[:60]!r}")
+        if on_complete is not None:
+            on_complete(None)
 
 
 def is_speaking():

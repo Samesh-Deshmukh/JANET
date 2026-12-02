@@ -9,6 +9,7 @@
 torch==2.11.0+cu128
 openai-whisper==20250625
 silero-vad==5.1.2        # LSTM voice-activity detection; model caches locally after first run
+sherpa-onnx==2.0.3       # local keyword spotting; checkpoint provisioned separately
 
 # --- Audio I/O ---
 # Capture is PyAudio and nothing else.

@@ -1,9 +1,10 @@
-"""JANET always-listening entrypoint.
+"""JANET entrypoint: local wake word by default, continuous addressing optional.
 
 Every mic frame is (a) pushed into a pre-roll ring buffer and (b) fed to Silero
 VAD. When VAD reports speech start we begin an utterance, prepending the ring
 buffer so the first word isn't clipped; when it reports end (or we hit the length
-cap) the utterance is handed off to be transcribed, dispatched and spoken.
+cap) the utterance can be handed off to be transcribed, dispatched and spoken.
+In wake-word mode, sherpa-onnx and the session deadline gate this handoff.
 
 **Block 5: three threads.** Capture, thinking and speaking are separate, so the
 microphone keeps running while JANET works:
@@ -23,6 +24,7 @@ so the capture thread discards frames while `speaker.is_speaking()`. See
 """
 import os
 import queue
+import re
 import threading
 import wave
 from datetime import datetime
@@ -35,8 +37,12 @@ from audio.vad import SpeechDetector
 from audio.ring_buffer import RingBuffer, PRE_ROLL_SAMPLES
 from audio.stt import transcribe
 from audio import speaker
+from audio.listen_session import ListenSession
+from audio.wake_word import load_wake_detector
 from actions import alarm_action, timer_action, reminder_action
 from intent.dispatch import respond
+from intent.normalize import normalize
+from utils import confirm
 from utils.context import Context
 from utils.history import ConversationHistory
 
@@ -48,6 +54,9 @@ from utils.history import ConversationHistory
 # worst case.
 MAX_UTTERANCE_S = 15
 MAX_UTTERANCE_FRAMES = MAX_UTTERANCE_S * TARGET_RATE // FRAME_SAMPLES
+# Keep the wake phrase and any immediate command even if the spotter reports
+# late, without handing a long stretch of preceding room speech to Whisper.
+WAKE_LEAD_IN_FRAMES = 2 * TARGET_RATE // FRAME_SAMPLES
 
 # Utterances waiting to be transcribed. Small on purpose: if JANET is far enough
 # behind that four utterances are queued, the useful thing is to drop the oldest
@@ -121,7 +130,7 @@ def _preload():
     print("✅ Ready.")
 
 
-def _capture(utterances, stop_event):
+def _capture(utterances, stop_event, wake_detector=None, listening=None):
     """Read the mic forever, emitting complete utterances onto `utterances`.
 
     Runs on its own thread and never does slow work, so the microphone is not
@@ -130,6 +139,8 @@ def _capture(utterances, stop_event):
     detector = SpeechDetector()
     ring = RingBuffer(capacity=PRE_ROLL_SAMPLES)
     utterance = None                # None = idle; a list = actively collecting
+    admission = None
+    muted = False
 
     for frame in frames():
         if stop_event.is_set():
@@ -139,12 +150,31 @@ def _capture(utterances, stop_event):
         # cancellation it would be transcribed like anything else — JANET would
         # hear itself, answer itself, and do it again. So while it is speaking
         # (plus a short settle) we throw frames away and keep the VAD reset.
-        if not BARGE_IN and speaker.is_speaking():
-            if utterance is not None:
+        if (listening is not None or not BARGE_IN) and speaker.is_speaking():
+            if not muted:
+                if admission is not None:
+                    listening.release(admission)
+                    admission = None
                 utterance = None
                 detector.reset()
-            ring.clear()
+                ring.clear()
+                if wake_detector is not None:
+                    wake_detector.reset()
+            muted = True
             continue
+        muted = False
+
+        if listening is not None:
+            now = listening.clock()
+            if (admission is None and not listening.is_open(now)
+                    and wake_detector.process(frame)):
+                listening.wake(now)
+                print("🎙  Hey Janet detected.")
+                if utterance is not None:
+                    # Silero was already collecting the same breath before KWS
+                    # had enough audio to report the keyword.
+                    utterance = utterance[-WAKE_LEAD_IN_FRAMES:]
+                    admission = listening.admit(now)
 
         ring.push(frame)
         event = detector.process(frame)
@@ -153,51 +183,113 @@ def _capture(utterances, stop_event):
             if event == "start":
                 # seed with the pre-roll so the opening word survives
                 utterance = [ring.snapshot()]
+                if listening is not None:
+                    admission = listening.admit(now)
             continue
 
         utterance.append(frame)
         if event == "end" or len(utterance) >= MAX_UTTERANCE_FRAMES:
-            try:
-                utterances.put_nowait(np.concatenate(utterance))
-            except queue.Full:
-                # Drop the OLDEST, keep the newest: the thing just said matters
-                # more than something from a minute ago.
+            if listening is None or admission is not None:
+                item = (np.concatenate(utterance), admission)
                 try:
-                    utterances.get_nowait()
-                    utterances.put_nowait(np.concatenate(utterance))
-                    print("⚠  running behind — dropped an older utterance")
-                except (queue.Empty, queue.Full):
-                    pass
+                    utterances.put_nowait(item)
+                except queue.Full:
+                    # Only this capture thread produces queue items.
+                    try:
+                        _, dropped = utterances.get_nowait()
+                    except queue.Empty:
+                        pass
+                    else:
+                        if dropped is not None:
+                            listening.release(dropped)
+                        print("⚠  running behind — dropped an older utterance")
+                    utterances.put_nowait(item)
             detector.reset()
             ring.clear()
             utterance = None
+            admission = None
 
 
-def _handle(audio, history):
+_WAKE_PREFIX = re.compile(r"^\s*hey[\s,!.–—-]+(?:janet|janette)\b[\s,!.?;:–—-]*",
+                          re.IGNORECASE)
+_WAKE_ONLY = re.compile(
+    r"(?:(?:hey|hi|okay|ok)\s+)?(?:(?:janet|janette)(?:\s+|$))?"
+    r"(?:(?:uh|um|er|erm|hmm)(?:\s+|$))*"
+)
+
+
+def _handle(audio, history, admission=None, listening=None):
     """Transcribe one collected utterance and respond to it."""
     query = transcribe(audio)
     print(f"🗣  You said: {query.strip()}")
     if DEBUG_AUDIO:
         _save_debug_audio(audio, query)
+    if admission is not None:
+        query = _WAKE_PREFIX.sub("", query)
+        if _WAKE_ONLY.fullmatch(normalize(query)):
+            return
     if not query.strip():
         return                      # Whisper heard nothing intelligible; stay quiet
     ctx = Context(speak=speaker.speak, query=query, history=history)
-    reply = respond(query, ctx)
+    if admission is None:
+        reply = respond(query, ctx)
+    else:
+        session = admission.session
+        first_request = session.first_request
+        reply = respond(
+            query, ctx, wake_addressed=first_request, reply_age=admission.reply_age,
+            allow_confirmation=(admission.played_reply > 0
+                                and admission.played_reply == session.queued_replies),
+        )
+        if reply is not None:
+            session.first_request = False
     if reply is None:
         return                          # not addressed / not for JANET — stay silent
     print(f"⚙️  Reply: {reply.text}")
     if reply.reasoning:
         print(f"💭 Why: {reply.reasoning}")
-    speaker.speak(reply.text)
+    if admission is None:
+        speaker.speak(reply.text)
+    else:
+        speaker.speak(reply.text, on_complete=listening.reply_completion(session))
     # Remember this addressed exchange so later questions have context — including
     # what the action returned and why JANET answered that way.
     history.add(query, reply.text, facts=reply.facts, reasoning=reply.reasoning)
 
 
+def _process_utterances(utterances, history, listening):
+    """Keep all confirmation state on the same thread as dispatch."""
+    confirmation_session = None
+    while True:
+        if confirmation_session is not None and listening.expired(confirmation_session):
+            confirm.clear()
+            confirmation_session = None
+        try:
+            audio, admission = utterances.get(timeout=0.5)
+        except queue.Empty:
+            continue
+        if admission is None:
+            _handle(audio, history)
+            continue
+        if admission.session is not confirmation_session:
+            confirm.clear()
+            confirmation_session = admission.session
+        try:
+            _handle(audio, history, admission, listening)
+        finally:
+            listening.release(admission)
+
+
 def main():
+    try:
+        wake_detector = load_wake_detector()
+    except (ValueError, RuntimeError) as exc:
+        raise SystemExit(f"JANET startup: {exc}") from exc
+    listening = ListenSession() if wake_detector is not None else None
     _preload()
-    print("JANET is running (always-listening). Press Ctrl-C to quit.")
-    if BARGE_IN:
+    mode = 'say "Hey Janet" to start' if listening is not None else "wake-word-free"
+    print(f"JANET is running ({mode}). Press Ctrl-C to quit.")
+    if BARGE_IN and listening is None:
         print("🎙  Barge-in ON — the mic stays live while JANET speaks.")
 
     history = ConversationHistory()     # short-term memory, shared across turns
@@ -213,7 +305,8 @@ def main():
     alarm_action.restore(restore_ctx)
     timer_action.restore(restore_ctx)
     reminder_action.restore(restore_ctx)
-    listener = (threading.Thread(target=_capture, args=(utterances, stop_event),
+    listener = (threading.Thread(target=_capture,
+                                args=(utterances, stop_event, wake_detector, listening),
                                 name="janet-capture", daemon=True))
     listener.start()
 
@@ -222,12 +315,7 @@ def main():
     # one thread touching the history and the confirmation gate — so neither
     # needs a lock.
     try:
-        while True:
-            try:
-                audio = utterances.get(timeout=0.5)
-            except queue.Empty:
-                continue
-            _handle(audio, history)
+        _process_utterances(utterances, history, listening)
     finally:
         stop_event.set()
 

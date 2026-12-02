@@ -73,7 +73,7 @@ def _weakly_addressed(label, breakdown):
     return dict(breakdown).get("nli", 0) < _NLI_CONFIDENT
 
 
-def _rescue(raw_query, ling, ctx, why, label=None, slots=None):
+def _rescue(raw_query, ling, ctx, why, label=None, slots=None, reply_age=None):
     """Before going silent, ask the LLM whether it was being talked to.
 
     Both gates judge one sentence alone, so a follow-up like "and tomorrow?" is
@@ -100,7 +100,7 @@ def _rescue(raw_query, ling, ctx, why, label=None, slots=None):
     would just reproduce the bug.
     """
     if not addressing.should_check(ling, ctx.history, THRESHOLD - CONF_BONUS_SCALE,
-                                   raw_query):
+                                   raw_query, reply_age=reply_age):
         print(f"🛡  {why} → ignored")
         return None
     addressed, kind, reason = addressing.is_addressed(raw_query, ctx.history)
@@ -125,7 +125,7 @@ def _rescue(raw_query, ling, ctx, why, label=None, slots=None):
                              score=ling)
 
 
-def respond(query, ctx):
+def respond(query, ctx, *, wake_addressed=False, allow_confirmation=True, reply_age=None):
     """Full pipeline through JANET's two veto layers.
 
     Returns an `ai_core.responder.Reply` to speak, or None to STAY SILENT — the
@@ -157,7 +157,7 @@ def respond(query, ctx):
     # carries no linguistic signal (score 0) and would be ignored as ambient
     # speech. resolve() returns None when the utterance wasn't a yes/no, in which
     # case we fall through and treat it as an ordinary command.
-    if confirm.is_pending():
+    if allow_confirmation and confirm.is_pending():
         answer = confirm.resolve(query)
         if answer is not None:
             print(f"✅ Confirmation: {query!r}")
@@ -177,6 +177,19 @@ def respond(query, ctx):
             "They said your name but haven't asked for anything yet.",
             ctx.history, ctx.speak)
 
+    if wake_addressed:
+        # The acoustic keyword already answered the addressing question. Still
+        # classify the request; uncertain labels go through the general
+        # responder instead of triggering a possibly unrelated handler.
+        label, confidence, slots = classify(query)
+        if label == "NONE":
+            return None
+        if confidence < CONF_THRESHOLD:
+            label = "GENERAL"
+        facts = dispatch(label, slots, ctx)
+        return responder.compose(raw_query, label, facts, ctx.history, ctx.speak,
+                                 score=None, confidence=confidence)
+
     # Layer 1 runs first. If its score is so low that even a maxed-out
     # confidence bonus couldn't reach the threshold, it can't be rescued -- so
     # we stay silent WITHOUT paying for the classifier.
@@ -189,7 +202,8 @@ def respond(query, ctx):
     ling, breakdown = score(raw_query, ctx.history)
     detail = ", ".join(f"{name} +{pts}" for name, pts in breakdown) or "no signals"
     if ling < THRESHOLD - CONF_BONUS_SCALE:
-        return _rescue(raw_query, ling, ctx, f"Score: {ling} ({detail})")
+        return _rescue(raw_query, ling, ctx, f"Score: {ling} ({detail})",
+                       reply_age=reply_age)
 
     # Plausibly addressed -> we need the classifier anyway (for the intent + the
     # NONE veto), so run it now.
@@ -198,7 +212,7 @@ def respond(query, ctx):
         # Half of all missed follow-ups die here, not at the scorer: "how about
         # friday" passes the scorer at 40 then gets only 38% on CALENDAR.
         return _rescue(raw_query, ling, ctx, f"Intent: {label} ({confidence:.0%})",
-                       label=label, slots=slots)
+                       label=label, slots=slots, reply_age=reply_age)
     print(f"🧠 Intent: {label} ({confidence:.0%})")
 
     # The confidence bonus is only needed when the linguistic score fell short --
@@ -210,7 +224,7 @@ def respond(query, ctx):
     print(f"🛡  Score: {shown} ({detail}) → {'addressed' if addressed else 'ignored'}")
     if not addressed:
         return _rescue(raw_query, ling, ctx, f"Score: {shown} borderline",
-                       label=label, slots=slots)
+                       label=label, slots=slots, reply_age=reply_age)
 
     # Both gates passed — but on what evidence? A bare question scores exactly
     # THRESHOLD on question-shape alone, so ANY question in the room clears

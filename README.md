@@ -1,6 +1,6 @@
 # JANET
 
-**Just Another Neural Execution Tool** — a fully-local, privacy-first, wake-word-free voice assistant.
+**Just Another Neural Execution Tool** — a fully local, privacy-first voice assistant.
 
 ## What is JANET?
 
@@ -8,17 +8,14 @@ JANET is a voice assistant that runs **entirely on your own computer**. You talk
 to it; it listens, works out whether you were talking to *it*, does the thing,
 and answers out loud. No account, no subscription, no audio leaving the machine.
 
-The difference from Alexa or Siri isn't just privacy — it's that **there's no
-wake word.** You don't prefix every sentence with "Hey Janet." It listens all the
-time and decides for itself whether a given sentence was meant for it. That's a
-harder problem than it sounds, and most of this repo is the machinery for getting
-it right: two cheap gates that stay silent by default, and a local language model
-that gets the final say when they're unsure.
+By default, say **“Hey Janet”** to start. Speak in the same breath or pause for
+up to 15 seconds. After a reply finishes playing and the audio settles, you have
+another 15 seconds to start a follow-up without repeating the wake phrase.
+Set `JANET_LISTEN_MODE=wake_word_free` to use continuous addressing instead.
 
 ### What it's actually like
 
-Every line below is real output, not a mock-up — captured by running the
-conversation through the pipeline:
+This example was captured with continuous addressing (`wake_word_free`).
 
 ```
 you   : Janet, set a timer for 10 minutes
@@ -53,7 +50,7 @@ Three things are happening there that are worth naming:
 
 | | |
 |---|---|
-| 🎙 **No wake word** | It works out when it's being addressed. Saying "Janet" helps, but plenty of sentences don't need it. |
+| 🎙 **Local wake word** | Say “Hey Janet” to start. Follow up for 15 seconds after each reply, or switch to continuous addressing. |
 | 🔒 **Nothing leaves your machine** | Speech recognition, intent, and the language model are all local. Only the optional calendar/weather/smart-home/email integrations touch the network, and each has a self-hostable or fake option. |
 | 🤫 **Silence is the default** | Two gates must *both* agree before it says anything. An always-listening assistant that answers the television is worse than one that misses a question. |
 | ✋ **It asks before anything irreversible** | Creating a calendar event or sending an email gets stated back and waits for a spoken yes. Some things — shutdown, door locks — it simply refuses to do at all. |
@@ -90,7 +87,8 @@ The 60-second version, for the impatient:
 git clone https://github.com/Samesh-Deshmukh/JANET.git && cd JANET
 python3.11 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cd src && python main.py            # then just talk
+# Provision the keyword model first: see “Wake-word setup” in instructions.md.
+cd src && python main.py            # say "Hey Janet"
 ```
 
 A microphone, a speaker, and ~10 GB of disk.
@@ -131,11 +129,12 @@ A microphone, a speaker, and ~10 GB of disk.
 
 In plain terms, one sentence at a time:
 
-1. The microphone runs continuously, and **Silero VAD** watches for the moment
-   speech starts and stops. That slice of audio is one *utterance*.
-2. **Whisper** transcribes it locally.
-3. Two cheap gates decide whether it was aimed at JANET at all. If either says
-   no, JANET stays silent and nothing further runs.
+1. The microphone runs continuously. **Silero VAD** segments speech and
+   **sherpa-onnx** spots “Hey Janet” on that same 16 kHz stream while idle.
+2. **Whisper** transcribes admitted speech locally. Room speech outside a wake
+   session stays out of Whisper and dispatch.
+3. The wake event addresses the first request; DistilBERT still classifies it.
+   Follow-ups and wake-word-free speech use the existing addressing gates.
 4. If it passes, a **handler** does the actual work — sets the timer, reads the
    calendar, switches the light — and returns plain **facts**, not a sentence.
 5. A **local language model** turns those facts, plus the conversation so far,
@@ -146,7 +145,7 @@ In plain terms, one sentence at a time:
 The whole path, with the file that owns each stage:
 
 ```
-Mic ─► VAD ─► Whisper ─► [pending yes/no?] ─► Scorer ─► Classifier ─► Action ─► LLM ─► TTS
+Mic ─► Wake/VAD ─► Whisper ─► [pending yes/no?] ─► Scorer ─► Classifier ─► Action ─► LLM ─► TTS
       Silero   (STT)       utils/confirm      (Layer 1)  (Layer 2)    handler   voice
                                                                         │         │ ↑
                                                                       facts ──────┘ │
@@ -159,7 +158,8 @@ Mic ─► VAD ─► Whisper ─► [pending yes/no?] ─► Scorer ─► Clas
 Those are three real threads, so **the microphone never stops** while JANET
 thinks or talks — see [Staying responsive](#staying-responsive).
 
-Nothing is spoken unless **both** gates agree the utterance is a real request *to JANET*:
+For follow-ups and wake-word-free speech, the two gates check whether the
+utterance is a real request to JANET:
 
 1. **Addressing gate** (`intent/nli_scorer.py`) — "Was this addressed to me?" A zero-shot **NLI model** (`deberta-v3-large-zeroshot-v2.0`, ~10ms) decides whether the utterance entails *"the last speaker is talking to the voice assistant"* or *"…to another person"*. It replaced a keyword heuristic (still in `intent/scorer.py`, now only a strong-signal rescue and the eval baseline) because whether a sentence was meant for JANET is often **not a property of the sentence**: "did you email sarah back about the invoice" scored 65 on keywords and got answered, while "and tomorrow?" scored 0. Measured on 248 labelled utterances, precision went **48.6% → 66.7%**, and two people talking to each other went **6/18 → 18/18**.
    It reads the conversation only when JANET's own last reply ended in a **question**. Showing it every time made an `Assistant:` turn in the premise nearly entail the answer by itself, and ambient speech spoken *during* a conversation scored 0/16; follow-ups after a statement are caught by the LLM rescue instead.
@@ -267,20 +267,33 @@ Don't run both at once on one GPU: the second copy of the weights gets squeezed
 onto the CPU and every reply becomes 3-5x slower. Without any model JANET still
 works, but falls back to plain canned replies and says so.
 
-Nothing in `.env` is required: the time, timers, alarms, reminders, maths, system
-control and the local LLM all work with no configuration at all.
+### Listening modes
 
-**Then just talk.** There's nothing to press and no wake word to say. Silero VAD
-detects when you start and stop speaking (a short pre-roll buffer keeps your
-first word), and the console shows the decision on every utterance:
+The default mode, `JANET_LISTEN_MODE=wake_word`, requires the official English
+GigaSpeech checkpoint. See [Wake-word setup](instructions.md#wake-word-setup)
+for the download. Spotting runs locally and needs no network after setup.
 
+Try the weather demo from the repo root with a local LLM running:
+
+```bash
+(cd src && JANET_LISTEN_MODE=wake_word JANET_WEATHER=demo ../venv/bin/python main.py)
 ```
-🗣  You said: Janet, what time is it?
-🧠 Intent: TIME (91%)
-🛡  Score: 115 (janet +50, question +40, keyword +25) → addressed
-⚙️  Reply: It's 8:33 PM.
-💭 Why: The time is given in the facts.
+
+Say “Hey Janet, what's the weather?” After the reply, ask “What about
+tomorrow?” After the second reply, wait more than 15 seconds and ask a new
+question without the wake phrase. JANET should stay silent. Timers, alarms and
+reminders do not renew the window. Playback (including the 0.3-second settle
+period) pauses listening in wake-word mode.
+
+Switch back by setting `JANET_LISTEN_MODE=wake_word_free` in `.env`, or run:
+
+```bash
+(cd src && JANET_LISTEN_MODE=wake_word_free JANET_WEATHER=demo ../venv/bin/python main.py)
 ```
+
+Run `venv/bin/python tools/wake_word_check.py` for headless session checks.
+`JANET_FOLLOWUP_WINDOW` remains a separate setting for the LLM addressing
+heuristic; it does not change the 15-second capture deadline.
 
 When JANET stays quiet it says why, which is most of what you need to debug it —
 `🛡 … → ignored` is a gate refusing outright, `🤔 … → not for me` is the LLM
@@ -433,11 +446,11 @@ instead of playing over the top, which is what used to happen.
 
 **JANET still won't listen while it speaks**, on purpose: without echo
 cancellation it would transcribe its own voice, answer itself, and do it again.
-If you want barge-in, load the echo canceller and tell JANET the mic is safe:
+In `wake_word_free` mode you can enable barge-in with echo cancellation:
 
 ```bash
 pactl load-module module-echo-cancel   # not persistent across reboots
-JANET_BARGE_IN=1 python main.py
+JANET_LISTEN_MODE=wake_word_free JANET_BARGE_IN=1 python main.py
 ```
 
 ## The voice
