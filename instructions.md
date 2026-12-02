@@ -566,7 +566,7 @@ new email" all answer with believable made-up data.
 
 ### Wake-word setup
 
-By default, JANET waits for **“Hey Janet.”** Install the Python requirements in
+By default, JANET waits for **“Janet.”** Install the Python requirements in
 [§4](#4-create-the-virtualenv-and-install-python-packages), which include
 `sherpa-onnx`, then unpack the [official English GigaSpeech checkpoint](https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html#sherpa-onnx-kws-zipformer-gigaspeech-3-3m-2024-01-01-english):
 
@@ -580,8 +580,8 @@ tar -xjf "$HOME/.local/share/janet/$model.tar.bz2" -C "$HOME/.local/share/janet"
 
 If you extract elsewhere, set `JANET_KWS_MODEL_DIR` to the extracted directory
 containing `tokens.txt` and the three `*-epoch-12-avg-2-chunk-16-left-64.int8.onnx`
-files. The checked-in `config/hey_janet.keywords.txt` contains `▁HE Y ▁JA NE T`,
-the uppercase phrase `HEY JANET` encoded with the archive's `bpe.model` using
+files. The checked-in `config/janet.keywords.txt` contains `▁JA NE T`,
+the uppercase word `JANET` encoded with the archive's `bpe.model` using
 SentencePiece, following the [sherpa-onnx keyword-file format](https://k2-fsa.github.io/sherpa/onnx/kws/index.html#keywords-file).
 No training or runtime download is needed for wake detection.
 
@@ -623,11 +623,11 @@ You should see:
 ⏳ Loading Piper voice 'en_US-amy-medium' (first time only)...
 ✅ Piper voice ready.
 ✅ Ready.
-JANET is running (say "Hey Janet" to start). Press Ctrl-C to quit.
+JANET is running (say "Janet" to start). Press Ctrl-C to quit.
 🎤 Listening continuously at 16000 Hz. (Ctrl-C to quit.)
 ```
 
-Say **“Hey Janet, what time is it?”** You can also say **“Hey Janet”**, pause,
+Say **“Janet, what time is it?”** You can also say **“Janet”**, pause,
 and start the request within 15 seconds. No spoken acknowledgement is played.
 The console logs the wake hit and transcript; a wake phrase alone runs no
 handler.
@@ -640,7 +640,7 @@ Try the weather demo with `JANET_WEATHER=demo` and your local LLM running:
 (cd src && JANET_LISTEN_MODE=wake_word_free JANET_WEATHER=demo ../venv/bin/python main.py)
 ```
 
-In wake-word mode, ask “Hey Janet, what's the weather?” and then “What about
+In wake-word mode, ask “Janet, what's the weather?” and then “What about
 tomorrow?” after the reply. Each conversational reply gives you 15 seconds
 starting after playback and its 0.3-second settle period. Wait beyond the
 second window, then ask “What time is it?” without saying the wake phrase:

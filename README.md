@@ -8,7 +8,7 @@ JANET is a voice assistant that runs **entirely on your own computer**. You talk
 to it; it listens, works out whether you were talking to *it*, does the thing,
 and answers out loud. No account, no subscription, no audio leaving the machine.
 
-By default, say **“Hey Janet”** to start. Speak in the same breath or pause for
+By default, say **“Janet”** to start. Speak in the same breath or pause for
 up to 15 seconds. After a reply finishes playing and the audio settles, you have
 another 15 seconds to start a follow-up without repeating the wake phrase.
 Set `JANET_LISTEN_MODE=wake_word_free` to use continuous addressing instead.
@@ -50,7 +50,7 @@ Three things are happening there that are worth naming:
 
 | | |
 |---|---|
-| 🎙 **Local wake word** | Say “Hey Janet” to start. Follow up for 15 seconds after each reply, or switch to continuous addressing. |
+| 🎙 **Local wake word** | Say “Janet” to start. Follow up for 15 seconds after each reply, or switch to continuous addressing. |
 | 🔒 **Nothing leaves your machine** | Speech recognition, intent, and the language model are all local. Only the optional calendar/weather/smart-home/email integrations touch the network, and each has a self-hostable or fake option. |
 | 🤫 **Silence is the default** | Two gates must *both* agree before it says anything. An always-listening assistant that answers the television is worse than one that misses a question. |
 | ✋ **It asks before anything irreversible** | Creating a calendar event or sending an email gets stated back and waits for a spoken yes. Some things — shutdown, door locks — it simply refuses to do at all. |
@@ -88,7 +88,7 @@ git clone https://github.com/Samesh-Deshmukh/JANET.git && cd JANET
 python3.11 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 # Provision the keyword model first: see “Wake-word setup” in instructions.md.
-cd src && python main.py            # say "Hey Janet"
+cd src && python main.py            # say "Janet"
 ```
 
 A microphone, a speaker, and ~10 GB of disk.
@@ -130,10 +130,11 @@ A microphone, a speaker, and ~10 GB of disk.
 In plain terms, one sentence at a time:
 
 1. The microphone runs continuously. **Silero VAD** segments speech and
-   **sherpa-onnx** spots “Hey Janet” on that same 16 kHz stream while idle.
+   **sherpa-onnx** spots “Janet” on that same 16 kHz stream while idle.
 2. **Whisper** transcribes admitted speech locally. Room speech outside a wake
    session stays out of Whisper and dispatch.
-3. The wake event addresses the first request; DistilBERT still classifies it.
+3. The wake event addresses the first request; NLI still scores it for
+   diagnostics and DistilBERT classifies it.
    Follow-ups and wake-word-free speech use the existing addressing gates.
 4. If it passes, a **handler** does the actual work — sets the timer, reads the
    calendar, switches the light — and returns plain **facts**, not a sentence.
@@ -282,7 +283,7 @@ Try the weather demo from the repo root with a local LLM running:
 (cd src && JANET_LISTEN_MODE=wake_word JANET_WEATHER=demo ../venv/bin/python main.py)
 ```
 
-Say “Hey Janet, what's the weather?” After the reply, ask “What about
+Say “Janet, what's the weather?” After the reply, ask “What about
 tomorrow?” After the second reply, wait more than 15 seconds and ask a new
 question without the wake phrase. JANET should stay silent. Timers, alarms and
 reminders do not renew the window. Playback (including the 0.3-second settle

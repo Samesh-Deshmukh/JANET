@@ -178,9 +178,11 @@ def respond(query, ctx, *, wake_addressed=False, allow_confirmation=True, reply_
             ctx.history, ctx.speak)
 
     if wake_addressed:
-        # The acoustic keyword already answered the addressing question. Still
-        # classify the request; uncertain labels go through the general
-        # responder instead of triggering a possibly unrelated handler.
+        # Score the request for diagnostics. The acoustic hit still establishes
+        # addressing, so a low NLI score cannot veto the first request.
+        ling, breakdown = score(raw_query, ctx.history)
+        detail = ", ".join(f"{name} +{pts}" for name, pts in breakdown) or "no signals"
+        print(f"🛡  Score: {ling} ({detail}) → addressed by wake word")
         label, confidence, slots = classify(query)
         if label == "NONE":
             return None
@@ -188,7 +190,7 @@ def respond(query, ctx, *, wake_addressed=False, allow_confirmation=True, reply_
             label = "GENERAL"
         facts = dispatch(label, slots, ctx)
         return responder.compose(raw_query, label, facts, ctx.history, ctx.speak,
-                                 score=None, confidence=confidence)
+                                 score=ling, confidence=confidence)
 
     # Layer 1 runs first. If its score is so low that even a maxed-out
     # confidence bonus couldn't reach the threshold, it can't be rescued -- so

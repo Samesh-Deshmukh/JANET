@@ -80,13 +80,13 @@ class WakeChecks(unittest.TestCase):
     def test_wake_and_command_in_one_breath(self):
         [item] = self.capture([(0, 1), (0.4, 2), (1, 4), (2, 3)])
         self.assertIn(1, item[0])  # retained the audio before the wake event
-        respond, _ = self.handle(item, "Hey, Janet! Set a timer for five minutes.")
+        respond, _ = self.handle(item, "Janet! Set a timer for five minutes.")
         self.assertEqual(respond.call_args.args[0], "Set a timer for five minutes.")
         self.assertTrue(respond.call_args.kwargs["wake_addressed"])
 
     def test_wake_pause_then_command(self):
         wake, command = self.capture([(0, 1), (0.4, 2), (1, 3), (8, 1), (10, 3)])
-        respond, speak = self.handle(wake, "Hey Janet, um.")
+        respond, speak = self.handle(wake, "Janet, um.")
         respond.assert_not_called()
         speak.assert_not_called()
         respond, _ = self.handle(command, "What's the weather?")
@@ -94,7 +94,7 @@ class WakeChecks(unittest.TestCase):
 
     def test_wake_only_expires(self):
         [wake] = self.capture([(0, 1), (0.4, 2), (1, 3), (16, 1), (17, 3)])
-        respond, _ = self.handle(wake, "Hey Janet.")
+        respond, _ = self.handle(wake, "Janet.")
         respond.assert_not_called()
         self.assertTrue(self.listening.expired(wake[1].session))
 
@@ -104,7 +104,7 @@ class WakeChecks(unittest.TestCase):
     def test_long_reply_and_followup_at_the_boundary(self):
         [first] = self.capture([(0, 1), (0.4, 2), (1, 3)])
         reply = SimpleNamespace(text="It's sunny.", facts=None, reasoning=None)
-        _, speech = self.handle(first, "Hey Janet, what's the weather?", reply)
+        _, speech = self.handle(first, "Janet, what's the weather?", reply)
         # Queuing does not renew the deadline; even a 40-second playback can
         # open a fresh window as soon as it actually completes and settles.
         self.assertFalse(self.listening.is_open(116))
@@ -240,16 +240,17 @@ class WakeChecks(unittest.TestCase):
         self.assertIsNone(admission)
         self.assertEqual(self.capture(events, speaking=True, barge_in=True), [])
 
-    def test_wake_address_bypasses_nli_but_keeps_dispatch(self):
+    def test_wake_address_runs_nli_without_a_veto(self):
         ctx = SimpleNamespace(query="set a timer", history=self.history, speak=None)
         with (patch.object(dispatch, "classify", return_value=("TIMER", 0.9, {})),
               patch.object(dispatch, "dispatch", return_value="Timer set") as handler,
-              patch.object(dispatch, "score") as score,
+              patch.object(dispatch, "score", return_value=(5, [("nli", 5)])) as score,
               patch.object(dispatch.responder, "compose") as compose):
             dispatch.respond(ctx.query, ctx, wake_addressed=True)
-        score.assert_not_called()
+        score.assert_called_once_with(ctx.query, self.history)
         handler.assert_called_once_with("TIMER", {}, ctx)
         self.assertEqual(compose.call_args.args[2], "Timer set")
+        self.assertEqual(compose.call_args.kwargs["score"], 5)
 
 
 if __name__ == "__main__":

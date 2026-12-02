@@ -169,7 +169,7 @@ def _capture(utterances, stop_event, wake_detector=None, listening=None):
             if (admission is None and not listening.is_open(now)
                     and wake_detector.process(frame)):
                 listening.wake(now)
-                print("🎙  Hey Janet detected.")
+                print("🎙  Janet detected.")
                 if utterance is not None:
                     # Silero was already collecting the same breath before KWS
                     # had enough audio to report the keyword.
@@ -210,7 +210,7 @@ def _capture(utterances, stop_event, wake_detector=None, listening=None):
             admission = None
 
 
-_WAKE_PREFIX = re.compile(r"^\s*hey[\s,!.–—-]+(?:janet|janette)\b[\s,!.?;:–—-]*",
+_WAKE_PREFIX = re.compile(r"^\s*(?:hey[\s,!.–—-]+)?(?:janet|janette)\b[\s,!.?;:–—-]*",
                           re.IGNORECASE)
 _WAKE_ONLY = re.compile(
     r"(?:(?:hey|hi|okay|ok)\s+)?(?:(?:janet|janette)(?:\s+|$))?"
@@ -287,7 +287,7 @@ def main():
         raise SystemExit(f"JANET startup: {exc}") from exc
     listening = ListenSession() if wake_detector is not None else None
     _preload()
-    mode = 'say "Hey Janet" to start' if listening is not None else "wake-word-free"
+    mode = 'say "Janet" to start' if listening is not None else "wake-word-free"
     print(f"JANET is running ({mode}). Press Ctrl-C to quit.")
     if BARGE_IN and listening is None:
         print("🎙  Barge-in ON — the mic stays live while JANET speaks.")

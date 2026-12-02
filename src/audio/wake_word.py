@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 MODEL = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
-KEYWORDS = Path(__file__).resolve().parents[2] / "config" / "hey_janet.keywords.txt"
+KEYWORDS = Path(__file__).resolve().parents[2] / "config" / "janet.keywords.txt"
 SETUP = "See instructions.md → Wake-word setup, or explicitly set JANET_LISTEN_MODE=wake_word_free."
 
 
