@@ -54,7 +54,7 @@ JANET has four models, and only one of them really cares:
 | Model | On CPU | On GPU |
 |---|---|---|
 | Silero VAD | fine (it's 2 MB) | fine |
-| Whisper `small` | usable, a few seconds per utterance — drop to `tiny` if it drags | ~0.1 s |
+| Whisper `turbo` | uses CPU when CUDA or sufficient VRAM is unavailable; try `small` or `tiny` if slow | needs about 6 GiB free; the previous `small` model took ~0.1 s warm on the owner's GPU |
 | DistilBERT intent | fine (~0 s per utterance either way) | fine |
 | NLI addressing gate | usable (a fraction of a second per utterance) | ~0.01 s, 848 MB VRAM |
 | **The LLM (JANET's voice)** | **painful — expect 30 s+ per reply** | 1–3 s |
@@ -539,7 +539,7 @@ knowing on day one:
 | Key | What it does |
 |---|---|
 | `JANET_LLM_URL` | Which model server to talk to. Only needed for Ollama. |
-| `JANET_WHISPER_MODEL` | `small` (default), or `tiny` if you're on a CPU and startup drags. |
+| `JANET_WHISPER_MODEL` | `turbo` (default), `small` for a shared GPU, or `tiny` for a lighter CPU option. |
 | `JANET_PIPER_VOICE` | Which voice JANET speaks in — `en_US-amy-medium` by default. List them all with `python -m piper.download_voices` (no arguments). |
 | `JANET_PIPER_SPEED` | Speaking pace, as a duration multiplier — **lower is faster**. Unset means the voice's own trained pace. Try `0.85`. |
 | `JANET_TTS=espeak` | Fall back to the old robotic espeak-ng voice and skip Piper entirely. |
@@ -607,9 +607,9 @@ cd src
 python main.py
 ```
 
-**The first run downloads Whisper** (`small` is 484 MB, into `~/.cache/whisper`)
-**and the Piper voice** (~63 MB, into `~/.local/share/piper-voices`), and will
-sit there for a minute. Every run after that is offline. Silero VAD needs no
+**The first run downloads Whisper** (`turbo` is about 1.6 GB, into `~/.cache/whisper`)
+**and the Piper voice** (~63 MB, into `~/.local/share/piper-voices`). How long this
+takes depends on your connection. Every run after that is offline. Silero VAD needs no
 download — it ships inside the pip package.
 
 You should see:
@@ -618,7 +618,7 @@ You should see:
 ⏳ Warming up models...
 ⏳ Loading Silero VAD model (first time only)...
 ✅ Silero VAD ready.
-⏳ Loading Whisper 'small' model (first time only)...
+⏳ Loading Whisper 'turbo' model (first time only)...
 ✅ Whisper model ready.
 ⏳ Loading Piper voice 'en_US-amy-medium' (first time only)...
 ✅ Piper voice ready.
@@ -795,7 +795,8 @@ Every utterance is saved to `data/debug_audio/` with its duration printed.
 - A full sentence logged as **`0.8s`** → a **capture** problem. The mic or VAD
   only caught a fragment. Fix the input level or your distance from the mic.
 - **`3.0s`** that still transcribes as nonsense → a **model** problem. Try a
-  bigger Whisper: `JANET_WHISPER_MODEL=medium`.
+  different Whisper checkpoint with `JANET_WHISPER_MODEL`. If you switched to
+  a smaller model for speed, try the default `turbo` again.
 
 The fixes live in different files, so don't guess — look at the duration first.
 

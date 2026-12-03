@@ -17,14 +17,11 @@ and "Janet say that again" into "Don't say much again."
 """
 import os
 
+import torch
 import whisper
 
-# `small` fits the ~4GB left after llama-server takes the GPU. The benchmark
-# above shows only a point of difference on clean synthetic audio — but that
-# audio is unrealistically easy, and model size is exactly what helps with real
-# speech: an accent, a noisy room, a half-swallowed word. Override with
-# JANET_WHISPER_MODEL=tiny if startup time matters more than accuracy.
-MODEL_NAME = os.environ.get("JANET_WHISPER_MODEL", "small")
+MODEL_NAME = os.environ.get("JANET_WHISPER_MODEL", "turbo")
+TURBO_VRAM_BYTES = 6 * 1024**3
 
 # JANET is spoken to in English. Without this Whisper guesses the language per
 # utterance and sometimes guesses wrong — a real transcript from testing was
@@ -58,7 +55,17 @@ def _get_model():
     global _model
     if _model is None:
         print(f"⏳ Loading Whisper '{MODEL_NAME}' model (first time only)...")
-        _model = whisper.load_model(MODEL_NAME)
+        # The local LLM can already be occupying most of the GPU. Leave room
+        # for both the Turbo checkpoint and its transcription buffers.
+        if (
+            MODEL_NAME in {"turbo", "large-v3-turbo"}
+            and torch.cuda.is_available()
+            and torch.cuda.mem_get_info()[0] < TURBO_VRAM_BYTES
+        ):
+            print("⚠  Not enough free VRAM for Whisper Turbo; using CPU.")
+            _model = whisper.load_model(MODEL_NAME, device="cpu")
+        else:
+            _model = whisper.load_model(MODEL_NAME)
         print("✅ Whisper model ready.")
     return _model
 

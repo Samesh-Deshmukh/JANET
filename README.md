@@ -708,4 +708,6 @@ lists exactly what's absent and what to do about each.
 
 ## Target stack
 
-Whisper (STT, `small`, English-forced and vocabulary-primed) · Silero VAD · DistilBERT intent classifier · a zero-shot NLI addressing gate (DeBERTa-v3-large) · a local LLM as the voice (Qwen3 14B via llama.cpp or Ollama) · Piper TTS (`en_US-amy-medium`, on CPU). Core speech and reasoning are entirely on-device; only the optional calendar/weather/smart-home/email integrations touch the network, and each has a local or self-hostable option.
+Whisper (STT, `turbo`, English-forced and vocabulary-primed) · Silero VAD · DistilBERT intent classifier · a zero-shot NLI addressing gate (DeBERTa-v3-large) · a local LLM as the voice (Qwen3 14B via llama.cpp or Ollama) · Piper TTS (`en_US-amy-medium`, on CPU). Core speech and reasoning are entirely on-device; only the optional calendar/weather/smart-home/email integrations touch the network, and each has a local or self-hostable option.
+
+Whisper Turbo uses CPU when less than 6 GiB of GPU memory is free. Set `JANET_WHISPER_MODEL=small` to use the previous, lighter model.
